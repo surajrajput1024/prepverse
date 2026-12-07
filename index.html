@@ -36,6 +36,18 @@ main{background:linear-gradient(#05060d00,#05060d 120px);padding:60px 6vw 80px}
 .card p{color:#9aa0bd;font-size:14px}
 .tag{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--c)}
 .lvl{float:right;font-size:11px;color:#6b7194}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:36px}
+.tool{background:#0b0e20;border:1px solid #2c3050;border-radius:18px;padding:20px}.tool h2{font-size:20px;margin-bottom:6px}.tool p{color:#9aa0bd;font-size:14px;margin-bottom:12px}
+textarea,.row input,.row select{width:100%;background:#05060d;border:1px solid #2c3050;border-radius:10px;color:#fff;font:inherit;padding:10px;margin-bottom:10px}
+.row{display:flex;gap:8px}.row input{width:80px}.row select{flex:1}
+.pat{display:block;padding:10px 12px;border-radius:10px;background:#11142a;margin-top:8px;cursor:pointer;border-left:3px solid var(--c)}.pat small{color:#9aa0bd;display:block}
+.day{padding:8px 0;border-bottom:1px solid #1c2040;font-size:14px}.day b{color:#5eead4;margin-right:6px}.day a{color:#cfd3ea;cursor:pointer;text-decoration:underline dotted}
+pre{border-radius:10px;overflow:auto;font-size:13px;margin:6px 0}pre code.hljs{padding:14px}
+.lc a{display:inline-block;margin:4px 6px 0 0;padding:5px 10px;border-radius:8px;background:#11142a;color:#cfd3ea;font-size:13px;text-decoration:none}.lc a:hover{background:#1c2040}
+.qz{background:#11142a;border-radius:10px;padding:12px;margin-top:8px}.qz button{display:block;width:100%;text-align:left;margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid #2c3050;background:#0b0e20;color:#e7e9f5;font:inherit;cursor:pointer}.qz .ok{border-color:#22c55e;background:#22c55e22}.qz .no{border-color:#ef4444;background:#ef444422}.qz i{display:block;color:#9aa0bd;margin-top:6px;font-size:13px}
+.dg{display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0}.dg .lay{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.dg span{padding:7px 12px;border:1px solid var(--c);border-radius:8px;font-size:13px;background:#11142a}.dg .ar{color:var(--c)}
+.viz{background:#05060d;border:1px solid #1c2040;border-radius:12px;padding:14px;margin:6px 0}.cells{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.cell{width:38px;height:38px;display:grid;place-items:center;border-radius:8px;background:#11142a;border:1px solid #2c3050;font-size:14px;transition:.25s}.cell.h{background:var(--c);color:#05060d;font-weight:700}.cell.w{border-color:var(--c);background:#a78bfa33}.cell.d{opacity:.3}.vmsg{font-size:13px;color:#cfd3ea;min-height:20px}
+dialog{max-width:860px;margin:auto;max-height:90vh}
 dialog{border:0;border-radius:18px;background:#0b0e20;color:#e7e9f5;max-width:680px;width:92vw;padding:26px;border-top:3px solid var(--c)}
 dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
 dialog h2{font-size:24px;margin:4px 0 14px}
@@ -57,6 +69,10 @@ footer{color:#6b7194;font-size:13px;margin-top:50px;text-align:center}
  <p class="hint">Each planet is a subject and each moon is a card. Drag to look around, or click a moon to open it.</p>
 </header>
 <main id="browse">
+ <section class="tools">
+  <div class="tool"><h2>🧭 Which pattern is this?</h2><p>Paste a problem statement or its constraints. You get the likely patterns and a link to each lesson.</p><textarea id="pf" rows="4" placeholder="e.g. Given an array of positive integers and k, find the length of the longest contiguous subarray whose sum ≤ k. n ≤ 10^5"></textarea><button class="btn p" onclick="findPattern()">Find pattern</button><div id="pfo"></div></div>
+  <div class="tool"><h2>🗓️ Interview in how many days?</h2><p>You get a day-by-day plan that covers the highest-yield topics first and adjusts for the round you're facing.</p><div class="row"><input id="days" type="number" min="1" max="60" value="7"><select id="round"><option value="all">All rounds</option><option value="dsa">Coding</option><option value="sd">System design</option><option value="ai">AI / LLM</option><option value="be">Backend</option></select><button class="btn p" onclick="makePlan()">Make plan</button></div><div id="plan"></div></div>
+ </section>
  <div class="bar"><span id="chips"></span><input id="q" placeholder="Search: sliding window, Kafka, RAG…" oninput="render()"></div>
  <div class="prog" id="prog"></div>
  <div class="grid" id="grid"></div>
@@ -64,7 +80,8 @@ footer{color:#6b7194;font-size:13px;margin-top:50px;text-align:center}
 </main>
 <dialog id="dlg"><button class="x" onclick="dlg.close()" aria-label="Close">×</button><div id="body"></div></dialog>
 
-<script src="data.js"></script>
+<script src="data.js"></script><script src="lessons.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
 const A=Object.fromEntries(AREAS.map(a=>[a.id,a]));
 CARDS.forEach((c,i)=>c.id=i);
@@ -85,13 +102,75 @@ function render(){
  document.getElementById('prog').innerHTML=AREAS.map(a=>{const cs=CARDS.filter(c=>c.a===a.id),m=cs.filter(c=>box(c)>=3).length;return `<div class="pg" style="--c:${a.color}"><b>${a.name}</b>${m}/${cs.length} mastered<div class="track"><i style="width:${m/cs.length*100}%"></i></div></div>`}).join('');
 }
 const dlg=document.getElementById('dlg');
-function fields(c){return [['When / what is asked',c.w],['Core idea',c.k],['Complexity / numbers',c.c],['Pitfalls',c.p],['Classic questions',c.q]].filter(f=>f[1]).map(f=>`<div class="f"><b>${f[0]}</b>${esc(f[1])}</div>`).join('')+`<div class="hook">💡 ${esc(c.h)}</div>`}
+// ---- deep lesson content
+function deep(c){
+ const L=LESSONS[c.t]||{};let h='';
+ if(L.viz)h+=`<div class="f"><b>Watch it run</b><div class="viz" id="viz" data-v="${L.viz}"></div></div>`;
+ if(L.diagram)h+=`<div class="f"><b>Architecture</b><div class="dg">${L.diagram.map((r,i)=>(i?'<div class="ar">▼</div>':'')+`<div class="lay">${r.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`).join('')}</div></div>`;
+ if(L.code)h+=`<div class="f"><b>Template to memorise</b><pre><code class="language-${/SELECT|UPDATE/.test(L.code)?'sql':/local /.test(L.code)?'lua':'python'}">${esc(L.code)}</code></pre></div>`;
+ if(L.lc)h+=`<div class="f lc"><b>Practice, in this order</b>${L.lc.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join('')}</div>`;
+ if(L.quiz&&L.quiz.length)h+=`<div class="f"><b>Check yourself</b>${L.quiz.map((q,qi)=>`<div class="qz"><div>${esc(q[0])}</div>${q[1].map((o,oi)=>`<button onclick="ans(this,${oi},${q[2]})">${esc(o)}</button>`).join('')}<i style="display:none">${esc(q[3])}</i></div>`).join('')}</div>`;
+ return h;
+}
+function ans(b,o,k){const box=b.parentNode;box.querySelectorAll('button').forEach((x,i)=>{x.disabled=true;if(i===k)x.classList.add('ok')});if(o!==k)b.classList.add('no');box.querySelector('i').style.display='block'}
+function afterOpen(){document.querySelectorAll('#body pre code').forEach(e=>window.hljs&&hljs.highlightElement(e));const v=document.getElementById('viz');if(v)runViz(v)}
+// ---- visualizers: each returns list of frames {cells:[...], hi:[], win:[a,b], dim:[], msg}
+const VIZ={
+ twoptr(){const a=[1,3,4,6,8,11,14],T=17,f=[];let l=0,r=a.length-1;while(l<r){const s=a[l]+a[r];f.push({a,hi:[l,r],msg:`a[${l}]+a[${r}] = ${s} ${s===T?'= target ✓':s<T?'< '+T+' → move left pointer up':'> '+T+' → move right pointer down'}`});if(s===T)break;s<T?l++:r--}return f},
+ window(){const s='abcabcbb'.split(''),f=[],last={};let l=0,best=0;s.forEach((ch,r)=>{if(last[ch]>=l)l=last[ch]+1;last[ch]=r;best=Math.max(best,r-l+1);f.push({a:s,win:[l,r],hi:[r],msg:`window "${s.slice(l,r+1).join('')}" · best = ${best}`})});return f},
+ bsearch(){const a=[2,5,8,12,16,23,38,56,72,91],T=23,f=[];let lo=0,hi=a.length-1;while(lo<=hi){const m=(lo+hi)>>1;f.push({a,win:[lo,hi],hi:[m],msg:`lo=${lo} hi=${hi} mid=${m} → a[mid]=${a[m]} ${a[m]===T?'found ✓':a[m]<T?'< 23, go right':'> 23, go left'}`});if(a[m]===T)break;a[m]<T?lo=m+1:hi=m-1}return f},
+ mstack(){const t=[73,74,75,71,69,72,76,73],ans=Array(t.length).fill(0),st=[],f=[];t.forEach((x,i)=>{while(st.length&&t[st.at(-1)]<x){const j=st.pop();ans[j]=i-j;f.push({a:t,hi:[i,j],msg:`${x} > ${t[j]} → day ${j} waits ${i-j}`})}st.push(i);f.push({a:t,hi:[i],win:null,stack:[...st],msg:`push ${i}; stack = [${st.map(k=>t[k]).join(', ')}]`})});f.push({a:ans,hi:[],msg:'answer: '+ans.join(', ')});return f},
+ prefix(){const a=[1,2,1,2,1],k=3,f=[],seen={0:1};let p=0,c=0;a.forEach((x,i)=>{p+=x;c+=seen[p-k]||0;seen[p]=(seen[p]||0)+1;f.push({a,hi:[i],msg:`prefix=${p}, need ${p-k} seen ${seen[p-k]===undefined?0:(p-k===p?seen[p]-1:seen[p-k])}× → count=${c}`})});return f},
+ bfs(){const g=[[1,1,0,0],[1,0,0,1],[0,0,1,1],[1,0,0,1]].flat(),f=[];const seen=new Set();let n=0;for(let i=0;i<16;i++)if(g[i]&&!seen.has(i)){n++;const q=[i];seen.add(i);while(q.length){const u=q.shift();f.push({a:g,hi:[u],dim:[...seen],msg:`island #${n}: visit cell ${u}`,grid:4});const r=u>>2,c=u&3;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr,dc])=>{const R=r+dr,C=c+dc,v=R*4+C;if(R>=0&&R<4&&C>=0&&C<4&&g[v]&&!seen.has(v)){seen.add(v);q.push(v)}})}}f.push({a:g,hi:[],msg:`total islands = ${n}`,grid:4});return f},
+ dp(){const coins=[1,3,4],amt=6,dp=[0,...Array(amt).fill(Infinity)],f=[];for(let x=1;x<=amt;x++){for(const c of coins)if(c<=x)dp[x]=Math.min(dp[x],dp[x-c]+1);f.push({a:dp.map(v=>v===Infinity?'∞':v),hi:[x],msg:`dp[${x}] = min coins for ${x} = ${dp[x]} (coins 1,3,4)`})}return f}
+};
+function runViz(el){const fr=VIZ[el.dataset.v]();let i=0;el.innerHTML=`<div class="cells"></div><div class="vmsg"></div><button class="btn" id="vb">◀</button><button class="btn" id="vp">⏸</button><button class="btn" id="vn">▶</button>`;
+ const draw=()=>{const F=fr[i];const cs=el.querySelector('.cells');cs.style.maxWidth=F.grid?(F.grid*42)+'px':'';cs.innerHTML=F.a.map((v,j)=>`<div class="cell ${F.hi.includes(j)?'h':''} ${F.win&&j>=F.win[0]&&j<=F.win[1]?'w':''} ${F.dim&&F.dim.includes(j)&&!F.hi.includes(j)?'d':''}">${v}</div>`).join('');el.querySelector('.vmsg').textContent=`Step ${i+1}/${fr.length}: ${F.msg}`};
+ let t=setInterval(()=>{if(!dlg.open)return clearInterval(t);i=(i+1)%fr.length;draw()},1400);
+ el.querySelector('#vn').onclick=()=>{i=Math.min(fr.length-1,i+1);draw()};el.querySelector('#vb').onclick=()=>{i=Math.max(0,i-1);draw()};
+ el.querySelector('#vp').onclick=e=>{if(t){clearInterval(t);t=0;e.target.textContent='▶▶'}else{t=setInterval(()=>{if(!dlg.open)return clearInterval(t);i=(i+1)%fr.length;draw()},1400);e.target.textContent='⏸'}};draw()}
+// ---- pattern finder: keyword/constraint signals -> card titles
+const SIG=[
+ [/contiguous|subarray|substring/i,/longest|shortest|at most|at least|minimum window|maximum.*window/i,"Sliding Window",3],
+ [/subarray/i,/sum.*(equal|=|exactly)|divisible|negative/i,"Hashing & Prefix Sums",3],
+ [/sorted/i,/pair|two|triplet|target|sum/i,"Two Pointers",3],
+ [/palindrome|reverse|in-place|in place/i,null,"Two Pointers",1],
+ [/sorted|rotated|minimi[sz]e the maximum|maximi[sz]e the minimum|capacity|speed|smallest .* such that|log ?n/i,null,"Binary Search",2],
+ [/interval|meeting|overlap|schedule|range[s]? \[/i,null,"Intervals & Sweep Line",3],
+ [/next (greater|smaller|warmer)|histogram|span|parenthes|previous (greater|smaller)/i,null,"Monotonic Stack",3],
+ [/window/i,/max|min/i,"Deque & Monotonic Queue",2],
+ [/linked list|node\.next|cycle/i,null,"Linked Lists",3],
+ [/tree|root|ancestor|bst|leaf|depth/i,null,"Trees (DFS/BFS/BST)",3],
+ [/k(th)? (largest|smallest|closest|most frequent)|top ?k|median|stream|merge k/i,null,"Heaps / Top-K",3],
+ [/grid|island|matrix.*(connect|region)|neighbo|graph|network|shortest (path|steps)/i,null,"Graphs: BFS/DFS",2],
+ [/prerequisite|dependenc|order of|course|weighted|cheapest|connected component|redundant|minimum cost to connect/i,null,"Topo Sort · Dijkstra · Union-Find · MST",3],
+ [/all (possible|combinations|permutations|subsets)|generate all|n-queens|sudoku|word search/i,null,"Backtracking",3],
+ [/number of ways|minimum (number|cost)|maximum (profit|sum)|can you reach|longest (increasing|common)|edit|knapsack|partition/i,null,"Dynamic Programming",2],
+ [/n ?(<=|≤) ?(1[0-9]|20)(?![\d^])|bitmask|every subset/i,null,"Advanced DP",2],
+ [/xor|bit|appears (once|twice)|power of two/i,null,"Bit Manipulation",2],
+ [/prefix|dictionary of words|autocomplete|pattern match|occurrence/i,null,"Tries & String Algorithms",2],
+ [/greedy|jump|gas|minimum number of (arrows|platforms)/i,null,"Greedy",2]];
+function findPattern(){const t=document.getElementById('pf').value;const sc={};SIG.forEach(([a,b,n,w])=>{if(a.test(t)&&(!b||b.test(t)))sc[n]=(sc[n]||0)+w});
+ const m=t.match(/10\s*\^?\s*(\d)|1e(\d)/i),e=m?+(m[1]||m[2]):0;
+ const hint=e?(e>=8?'n ≈ 10^8+ → you need O(log n) or O(1) math':e>=5?'n ≈ 10^5 → aim for O(n) or O(n log n)':e>=3?'n ≈ 10^3 → O(n²) is fine':'small n → brute force or backtracking works'):'';
+ const top=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,3);
+ document.getElementById('pfo').innerHTML=(hint?`<p style="margin-top:10px">⏱️ ${hint}</p>`:'')+(top.length?top.map(([n])=>{const c=CARDS.find(x=>x.t===n);return `<a class="pat" style="--c:${A[c.a].color}" onclick="openCard(${c.id})"><b>${n}</b><small>${esc(c.w)}</small></a>`}).join(''):'<p style="margin-top:10px">No strong signal. Try adding the constraints (n ≤ …) and what is asked (longest, count, minimum…).</p>')}
+// ---- study plan: weight high-yield first
+const YIELD=["Interview Method (DSA)","The Design Framework","Hashing & Prefix Sums","Two Pointers","Sliding Window","Binary Search","Trees (DFS/BFS/BST)","Graphs: BFS/DFS","Dynamic Programming","Heaps / Top-K","Caching","Databases, Indexes, Sharding","Design: URL Shortener","Design: Chat / WhatsApp","Design: News Feed","Queues & Kafka","Rate Limiting & Backpressure","STAR Answers","Your Story Bank (prepare 6)","RAG (Retrieval-Augmented Generation)","Agents, Tools & MCP","Evaluation","Transactions & Isolation","Monotonic Stack","Intervals & Sweep Line","Linked Lists","Backtracking","Topo Sort · Dijkstra · Union-Find · MST"];
+function makePlan(){const d=Math.max(1,Math.min(60,+document.getElementById('days').value||7)),r=document.getElementById('round').value;
+ let order=[...YIELD.map(t=>CARDS.find(c=>c.t===t)),...CARDS.filter(c=>!YIELD.includes(c.t))].filter(c=>c&&(r==='all'||c.a===r||c.a==='bh'));
+ const per=Math.ceil(order.length/Math.max(1,d-1)),out=[];
+ for(let i=0;i<d-1;i++){const s=order.slice(i*per,(i+1)*per);if(!s.length)break;out.push(`<div class="day"><b>Day ${i+1}</b>${s.map(c=>`<a onclick="openCard(${c.id})">${esc(c.t)}</a>`).join(' · ')} <span style="color:#6b7194">+ solve 2 practice problems each</span></div>`)}
+ out.push(`<div class="day"><b>Day ${d}</b>No new topics. Run "Start a review session" twice, re-read your weak cards, and say your 6 stories out loud.</div>`);
+ document.getElementById('plan').innerHTML=out.join('')}
+
+function fields(c){return [['When / what is asked',c.w],['Core idea',c.k],['Complexity / numbers',c.c],['Pitfalls',c.p],['Classic questions',c.q]].filter(f=>f[1]).map(f=>`<div class="f"><b>${f[0]}</b>${esc(f[1])}</div>`).join('')+`<div class="hook">💡 ${esc(c.h)}</div>`+deep(c)}
 function openCard(id,reviewing){
  const c=CARDS[id];dlg.style.setProperty('--c',A[c.a].color);
  document.getElementById('body').innerHTML=`<span class="tag" style="--c:${A[c.a].color}">${A[c.a].name}</span><h2>${esc(c.t)}</h2>`+
- (reviewing?`<p style="color:#aab0c8">Before you reveal it, say the core idea, the complexity and one pitfall out loud.</p><div id="hidden">${fields(c)}</div><div class="rate"><button class="btn p" id="rv" onclick="hidden.style.display='block';this.remove();rb.style.display='flex'">Reveal</button></div><div class="rate" id="rb" style="display:none"><button class="btn" onclick="next('again')">Again</button><button class="btn" onclick="next('hard')">Hard</button><button class="btn p" onclick="next('good')">Got it</button></div><p class="hint" id="left"></p>`
+ (reviewing?`<p style="color:#aab0c8">Before you reveal it, say the core idea, the complexity and one pitfall out loud.</p><div id="hidden">${fields(c)}</div><div class="rate"><button class="btn p" id="rv" onclick="hidden.style.display='block';afterOpen();this.remove();rb.style.display='flex'">Reveal</button></div><div class="rate" id="rb" style="display:none"><button class="btn" onclick="next('again')">Again</button><button class="btn" onclick="next('hard')">Hard</button><button class="btn p" onclick="next('good')">Got it</button></div><p class="hint" id="left"></p>`
  :fields(c)+`<div class="rate"><button class="btn" onclick="rate(CARDS[${id}],'again')">Mark weak</button><button class="btn p" onclick="rate(CARDS[${id}],'good');dlg.close()">I know this</button></div>`);
- if(!dlg.open)dlg.showModal();
+ if(!dlg.open)dlg.showModal();afterOpen();
 }
 let queue=[];
 function startReview(){
@@ -101,7 +180,7 @@ function startReview(){
  openCard(queue[0].id,true);document.getElementById('left').textContent=queue.length+' left in this session';
 }
 function next(g){rate(queue.shift(),g);if(queue.length){openCard(queue[0].id,true);document.getElementById('left').textContent=queue.length+' left'}else{dlg.close();alert('Session done. Your progress is saved.')}}
-window.openCardById=id=>openCard(id);
+window.findPattern=findPattern;window.makePlan=makePlan;window.ans=ans;window.openCardById=id=>openCard(id);
 chips();render();
 </script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
@@ -112,7 +191,7 @@ R.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,.1,500);
 const mobile=innerWidth<700;cam.position.set(0,6,mobile?46:34);
 scene.add(new THREE.AmbientLight(0xffffff,.5));const pl=new THREE.PointLight(0xffffff,400);scene.add(pl);
-const world=new THREE.Group();scene.add(world);if(!mobile)world.position.x=9;
+const world=new THREE.Group();scene.add(world);if(!mobile)world.position.x=15;else world.position.y=-9;
 // stars
 const sg=new THREE.BufferGeometry(),sp=[];for(let i=0;i<2500;i++)sp.push((Math.random()-.5)*300,(Math.random()-.5)*300,(Math.random()-.5)*300);
 sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({size:.25,color:0x8890c0})));
