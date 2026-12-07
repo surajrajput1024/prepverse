@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prepverse — Revise every interview concept in one place</title>
+<meta name="description" content="Free interview revision: DSA patterns, system design, AI/LLM engineering, backend fundamentals and behavioral — as revision cards with spaced repetition, in a 3D universe.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='%23a78bfa'/><circle cx='16' cy='16' r='14' fill='none' stroke='%235eead4' stroke-width='2'/></svg>">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#05060d;color:#e7e9f5;font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#gl{position:fixed;inset:0;z-index:0}
+header,main{position:relative;z-index:1}
+header{min-height:92vh;display:flex;flex-direction:column;justify-content:center;padding:0 6vw;pointer-events:none}
+header *{pointer-events:auto}
+h1{font-size:clamp(38px,7vw,84px);line-height:1;letter-spacing:-2px}
+h1 span{background:linear-gradient(90deg,#5eead4,#a78bfa,#f472b6);-webkit-background-clip:text;color:transparent}
+.sub{max-width:560px;margin:18px 0 26px;color:#aab0c8;font-size:18px}
+.btn{display:inline-block;padding:12px 20px;border-radius:999px;border:1px solid #2c3050;background:#11142a;color:#fff;cursor:pointer;font:inherit;text-decoration:none;margin:0 8px 8px 0}
+.btn.p{background:linear-gradient(90deg,#5eead4,#a78bfa);color:#05060d;border:0;font-weight:600}
+.hint{color:#6b7194;font-size:13px;margin-top:14px}
+main{background:linear-gradient(#05060d00,#05060d 120px);padding:60px 6vw 80px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:22px;position:sticky;top:0;padding:12px 0;background:#05060dee;backdrop-filter:blur(8px);z-index:2}
+.chip{padding:7px 14px;border-radius:999px;border:1px solid #2c3050;background:#0d1024;color:#cfd3ea;cursor:pointer;font:inherit;font-size:14px}
+.chip.on{border-color:var(--c,#a78bfa);color:#fff;box-shadow:0 0 0 1px var(--c,#a78bfa) inset}
+#q{flex:1;min-width:180px;padding:9px 14px;border-radius:999px;border:1px solid #2c3050;background:#0d1024;color:#fff;font:inherit}
+.prog{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:26px}
+.pg{background:#0b0e20;border:1px solid #1c2040;border-radius:14px;padding:12px 14px;font-size:13px;color:#aab0c8}
+.pg b{color:#fff;display:block;font-size:14px}
+.track{height:6px;border-radius:9px;background:#1c2040;margin-top:8px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--c)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:#0b0e20;border:1px solid #1c2040;border-left:3px solid var(--c);border-radius:14px;padding:16px;cursor:pointer;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-3px);border-color:var(--c)}
+.card h3{font-size:16px;margin-bottom:6px}
+.card p{color:#9aa0bd;font-size:14px}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--c)}
+.lvl{float:right;font-size:11px;color:#6b7194}
+dialog{border:0;border-radius:18px;background:#0b0e20;color:#e7e9f5;max-width:680px;width:92vw;padding:26px;border-top:3px solid var(--c)}
+dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
+dialog h2{font-size:24px;margin:4px 0 14px}
+.f{margin:12px 0}.f b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--c);margin-bottom:3px}
+.hook{margin-top:16px;padding:12px 14px;border-radius:10px;background:#11142a;font-style:italic}
+.x{float:right;background:none;border:0;color:#aab0c8;font-size:26px;cursor:pointer}
+.rate{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+#hidden{display:none}
+footer{color:#6b7194;font-size:13px;margin-top:50px;text-align:center}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.sub{font-size:16px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<header>
+ <h1>Revise <span>everything</span><br>before the interview.</h1>
+ <p class="sub">DSA patterns, system design, AI/LLM engineering, backend fundamentals and behavioral, packed into cards you can revise in one sitting. Free, no sign-up, works offline once loaded.</p>
+ <div><button class="btn p" onclick="startReview()">Start a review session</button><a class="btn" href="#browse">Browse all cards</a></div>
+ <p class="hint">Each planet is a subject and each moon is a card. Drag to look around, or click a moon to open it.</p>
+</header>
+<main id="browse">
+ <div class="bar"><span id="chips"></span><input id="q" placeholder="Search: sliding window, Kafka, RAG…" oninput="render()"></div>
+ <div class="prog" id="prog"></div>
+ <div class="grid" id="grid"></div>
+ <footer>Progress is saved in this browser only. Cards marked "Got it" come back later and "Again" ones come back sooner (spaced repetition).</footer>
+</main>
+<dialog id="dlg"><button class="x" onclick="dlg.close()" aria-label="Close">×</button><div id="body"></div></dialog>
+
+<script src="data.js"></script>
+<script>
+const A=Object.fromEntries(AREAS.map(a=>[a.id,a]));
+CARDS.forEach((c,i)=>c.id=i);
+// spaced repetition: Leitner boxes 0-5, due timestamp
+const S=JSON.parse(localStorage.getItem('pv')||'{}');
+const save=()=>localStorage.setItem('pv',JSON.stringify(S));
+const box=c=>(S[c.id]||{b:0}).b;
+const DAYS=[0,1,3,7,16,35];
+function rate(c,g){const b=g==='again'?0:Math.min(5,box(c)+(g==='good'?1:0));S[c.id]={b,d:Date.now()+DAYS[b]*864e5};save();render()}
+let area='all';
+function chips(){chipsEl.innerHTML=[{id:'all',name:'All',color:'#a78bfa'},...AREAS].map(a=>`<button class="chip ${area===a.id?'on':''}" style="--c:${a.color}" onclick="area='${a.id}';chips();render()">${a.name}</button>`).join('')}
+const chipsEl=document.getElementById('chips');
+const esc=s=>String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+function render(){
+ const q=document.getElementById('q').value.toLowerCase();
+ const list=CARDS.filter(c=>(area==='all'||c.a===area)&&(!q||JSON.stringify(c).toLowerCase().includes(q)));
+ document.getElementById('grid').innerHTML=list.map(c=>`<div class="card" style="--c:${A[c.a].color}" onclick="openCard(${c.id})"><span class="lvl">${'●'.repeat(box(c))}${'○'.repeat(5-box(c))}</span><span class="tag">${A[c.a].name}</span><h3>${esc(c.t)}</h3><p>${esc(c.w)}</p></div>`).join('')||'<p>No cards match.</p>';
+ document.getElementById('prog').innerHTML=AREAS.map(a=>{const cs=CARDS.filter(c=>c.a===a.id),m=cs.filter(c=>box(c)>=3).length;return `<div class="pg" style="--c:${a.color}"><b>${a.name}</b>${m}/${cs.length} mastered<div class="track"><i style="width:${m/cs.length*100}%"></i></div></div>`}).join('');
+}
+const dlg=document.getElementById('dlg');
+function fields(c){return [['When / what is asked',c.w],['Core idea',c.k],['Complexity / numbers',c.c],['Pitfalls',c.p],['Classic questions',c.q]].filter(f=>f[1]).map(f=>`<div class="f"><b>${f[0]}</b>${esc(f[1])}</div>`).join('')+`<div class="hook">💡 ${esc(c.h)}</div>`}
+function openCard(id,reviewing){
+ const c=CARDS[id];dlg.style.setProperty('--c',A[c.a].color);
+ document.getElementById('body').innerHTML=`<span class="tag" style="--c:${A[c.a].color}">${A[c.a].name}</span><h2>${esc(c.t)}</h2>`+
+ (reviewing?`<p style="color:#aab0c8">Before you reveal it, say the core idea, the complexity and one pitfall out loud.</p><div id="hidden">${fields(c)}</div><div class="rate"><button class="btn p" id="rv" onclick="hidden.style.display='block';this.remove();rb.style.display='flex'">Reveal</button></div><div class="rate" id="rb" style="display:none"><button class="btn" onclick="next('again')">Again</button><button class="btn" onclick="next('hard')">Hard</button><button class="btn p" onclick="next('good')">Got it</button></div><p class="hint" id="left"></p>`
+ :fields(c)+`<div class="rate"><button class="btn" onclick="rate(CARDS[${id}],'again')">Mark weak</button><button class="btn p" onclick="rate(CARDS[${id}],'good');dlg.close()">I know this</button></div>`);
+ if(!dlg.open)dlg.showModal();
+}
+let queue=[];
+function startReview(){
+ const now=Date.now(),pool=CARDS.filter(c=>area==='all'||c.a===area);
+ queue=pool.filter(c=>!S[c.id]||S[c.id].d<=now).sort((x,y)=>box(x)-box(y)||Math.random()-.5).slice(0,15);
+ if(!queue.length){alert('All caught up. Come back later or pick another subject.');return}
+ openCard(queue[0].id,true);document.getElementById('left').textContent=queue.length+' left in this session';
+}
+function next(g){rate(queue.shift(),g);if(queue.length){openCard(queue[0].id,true);document.getElementById('left').textContent=queue.length+' left'}else{dlg.close();alert('Session done. Your progress is saved.')}}
+window.openCardById=id=>openCard(id);
+chips();render();
+</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const cv=document.getElementById('gl'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,.1,500);
+const mobile=innerWidth<700;cam.position.set(0,6,mobile?46:34);
+scene.add(new THREE.AmbientLight(0xffffff,.5));const pl=new THREE.PointLight(0xffffff,400);scene.add(pl);
+const world=new THREE.Group();scene.add(world);if(!mobile)world.position.x=9;
+// stars
+const sg=new THREE.BufferGeometry(),sp=[];for(let i=0;i<2500;i++)sp.push((Math.random()-.5)*300,(Math.random()-.5)*300,(Math.random()-.5)*300);
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({size:.25,color:0x8890c0})));
+// core
+const core=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,1),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x6d5bd0,emissiveIntensity:.8,wireframe:true}));world.add(core);
+const planets=[],moons=[];
+AREAS.forEach((a,i)=>{
+ const col=new THREE.Color(a.color),g=new THREE.Group(),ang=i/AREAS.length*Math.PI*2,r=11;
+ g.userData={ang,r,spd:.05+i*.01};
+ const p=new THREE.Mesh(new THREE.SphereGeometry(1.3,32,32),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.45,roughness:.4}));g.add(p);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.9,.03,8,64),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.5}));ring.rotation.x=1.2;g.add(ring);
+ const orbit=new THREE.Mesh(new THREE.TorusGeometry(r,.015,6,160),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.18}));orbit.rotation.x=Math.PI/2;world.add(orbit);
+ CARDS.filter(c=>c.a===a.id).forEach((c,j,arr)=>{
+  const m=new THREE.Mesh(new THREE.SphereGeometry(.22,12,12),new THREE.MeshBasicMaterial({color:col}));
+  m.userData={id:c.id,a:j/arr.length*Math.PI*2,r:2.6+(j%3)*.55,tilt:(j%5-2)*.25};g.add(m);moons.push(m);
+ });
+ world.add(g);planets.push(g);
+});
+function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}size();addEventListener('resize',size);
+// drag to rotate, click moon to open
+let drag=false,lx=0,ly=0,rx=.35,ry=0,moved=0;
+cv.style.pointerEvents='auto';
+addEventListener('pointerdown',e=>{if(scrollY>innerHeight*.6||e.target.closest('button,a,input,dialog'))return;drag=true;moved=0;lx=e.clientX;ly=e.clientY});
+addEventListener('pointermove',e=>{if(!drag)return;ry+=(e.clientX-lx)*.005;rx=Math.max(-.6,Math.min(1.1,rx+(e.clientY-ly)*.004));moved+=Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly);lx=e.clientX;ly=e.clientY});
+const ray=new THREE.Raycaster(),v=new THREE.Vector2();
+addEventListener('pointerup',e=>{if(!drag)return;drag=false;if(moved>6)return;
+ v.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v,cam);ray.params.Mesh={};
+ const hit=ray.intersectObjects(moons)[0];if(hit)openCardById(hit.object.userData.id)});
+const clk=new THREE.Clock();
+(function tick(){const t=clk.getElapsedTime();
+ core.rotation.y=t*.2;core.rotation.x=t*.1;
+ planets.forEach(g=>{const a=g.userData.ang+t*g.userData.spd;g.position.set(Math.cos(a)*g.userData.r,Math.sin(a*2)*.6,Math.sin(a)*g.userData.r);
+  g.children.forEach(m=>{const u=m.userData;if(u.id===undefined)return;const b=u.a+t*.4;m.position.set(Math.cos(b)*u.r,Math.sin(b)*u.tilt*u.r,Math.sin(b)*u.r)})});
+ if(!drag)ry+=.0012;world.rotation.y+=(ry-world.rotation.y)*.08;world.rotation.x+=(rx-world.rotation.x)*.08;
+ cam.position.y=6-scrollY*.01;cam.lookAt(world.position.x*.6,0,0);
+ R.render(scene,cam);requestAnimationFrame(tick)})();
+</script>
+</body>
+</html>
