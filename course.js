@@ -22,28 +22,47 @@ window.PVC_M = window.PVC_M || {}; window.PVC_D = window.PVC_D || {};
   }
   function modStats(cid, m) { const d = m.lessons.filter((_, i) => done(cid, m.id, pad(i + 1))).length; return { d, t: m.lessons.length } }
   const view = () => $('#courseview');
-  function show(on) {
-    document.body.classList.toggle('incourse', on);
-    view().style.display = on ? 'block' : 'none';
-    if (on) window.scrollTo(0, 0);
-  }
+  function show() { window.scrollTo(0, 0) }
   function crumbs(parts) { return `<div class="cv-crumbs">${parts.map(([t, h]) => h ? `<a href="${h}">${esc(t)}</a>` : `<span>${esc(t)}</span>`).join(' / ')}</div>` }
-
-  async function catalog() {
+  const title = t => { document.title = t ? t + ' · Prepverse' : 'Prepverse: free interview-prep courses' };
+  async function loadAll() {
     await load('courses/index.js');
-    for (const c of PVC_CATALOG) await load(`courses/${c.id}/manifest.js`).catch(() => {});
-    view().innerHTML = `<div class="cv-wrap cv-single">${crumbs([['Prepverse', '#'], ['Courses']])}
-      <h1 class="cv-h1">Courses</h1><p class="cv-lead">Full courses with lessons, diagrams, code, interview questions and quizzes. Your progress is saved in this browser.</p>
-      <div class="cv-cards">${PVC_CATALOG.map(c => { const M = PVC_M[c.id]; const s = M ? stats(c.id) : { pct: 0, t: 0 };
+    await Promise.all(PVC_CATALOG.map(c => load(`courses/${c.id}/manifest.js`).catch(() => {})));
+  }
+  // Home: landing, "continue", search over every lesson title, catalog
+  async function home() {
+    await loadAll(); title('');
+    const C = PVC_CATALOG.filter(c => PVC_M[c.id]);
+    const tot = C.reduce((a, c) => a + stats(c.id).t, 0);
+    const last = P._last && P._last.h ? P._last : null;
+    view().innerHTML = `<section class="hero"><h1>Interview prep that <span>actually teaches</span>.</h1>
+      <p>Free, complete courses from beginner to advanced: textbook-style lessons with diagrams, runnable code, interview questions and a quiz for every module. No sign-up; progress stays in your browser.</p>
+      <a class="btn p" href="${last ? esc(last.h) : '#course/' + C[0].id}">${last ? 'Continue learning' : 'Start learning'}</a><button class="btn" id="pv-browse">Browse ${C.length} courses · ${tot} lessons</button></section>
+      <div class="home">${last ? `<h2>Continue where you left off</h2><a class="cont" style="--c:${(C.find(c => c.id === last.cid) || {}).color || ''}" href="${esc(last.h)}"><div><b>${esc(last.t)}</b><small>${esc(last.sub)}</small></div><span class="go">Resume →</span></a>` : ''}
+      <h2>Search every lesson</h2><div class="search"><input id="pv-q" type="search" placeholder="Try: consistent hashing, RAG, sliding window, IAM…" aria-label="Search lessons" autocomplete="off"></div><div class="results" id="pv-r" aria-live="polite"></div>
+      <h2 id="catalog">Courses</h2><div class="cv-cards">${C.map(c => { const M = PVC_M[c.id], s = stats(c.id);
         return `<a class="cv-ccard" style="--c:${c.color}" href="#course/${c.id}"><span class="tag">${esc(c.tag || 'Course')}</span><h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>
-        <small>${M ? M.modules.length + ' modules · ' + s.t + ' lessons · ~' + M.hours + ' h' : ''}</small><div class="track"><i style="width:${s.pct}%"></i></div><small>${s.pct}% complete</small></a>` }).join('')}</div></div>`;
+        <small>${M.modules.length} modules · ${s.t} lessons · ~${M.hours} h</small><div class="track"><i style="width:${s.pct}%"></i></div><small>${s.pct}% complete</small></a>` }).join('')}</div></div>`;
+    $('#pv-browse').onclick = () => $('#catalog').scrollIntoView({ behavior: 'smooth' });
+    const idx = [];
+    C.forEach(c => PVC_M[c.id].modules.forEach(m => m.lessons.forEach((l, i) => idx.push({ t: l.t, sub: `${c.title} · ${m.title}`, h: `#course/${c.id}/${m.id}/${pad(i + 1)}`, k: (l.t + ' ' + m.title + ' ' + (m.stack || '') + ' ' + (m.desc || '')).toLowerCase() }))));
+    const q = $('#pv-q'), r = $('#pv-r');
+    q.oninput = () => {
+      const w = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      if (!w.length) { r.innerHTML = ''; return }
+      const inT = x => w.some(t => x.t.toLowerCase().includes(t)) ? 1 : 0;
+      const hits = idx.filter(x => w.every(t => x.k.includes(t))).sort((a, b) => inT(b) - inT(a)).slice(0, 25);
+      const re = new RegExp('(' + w.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+      const hl = t => esc(t).replace(re, '<mark>$1</mark>');
+      r.innerHTML = hits.length ? hits.map(x => `<a href="${x.h}">${hl(x.t)}<small>${esc(x.sub)}</small></a>`).join('') : '<p class="cv-hint">No lessons match. Try a shorter word.</p>';
+    };
   }
 
   async function landing(cid) {
     await load('courses/index.js'); await load(`courses/${cid}/manifest.js`);
     const C = PVC_CATALOG.find(c => c.id === cid), M = PVC_M[cid], s = stats(cid);
-    const next = firstUndone(cid);
-    view().innerHTML = `<div class="cv-wrap cv-single" style="--c:${C.color}">${crumbs([['Prepverse', '#'], ['Courses', '#courses'], [C.title]])}
+    const next = firstUndone(cid); title(C.title);
+    view().innerHTML = `<div class="cv-wrap cv-single" style="--c:${C.color}">${crumbs([['Courses', '#'], [C.title]])}
       <h1 class="cv-h1">${esc(C.title)}</h1><p class="cv-lead">${esc(M.intro || C.desc)}</p>
       <div class="cv-stat"><div><b>${M.modules.length}</b> modules</div><div><b>${s.t}</b> lessons</div><div><b>~${M.hours} h</b> estimated</div><div><b>${s.pct}%</b> done</div></div>
       <div class="track big"><i style="width:${s.pct}%"></i></div>
@@ -82,14 +101,15 @@ window.PVC_M = window.PVC_M || {}; window.PVC_D = window.PVC_D || {};
     const nav = `<div class="cv-nav">${prev ? `<a class="btn" href="#course/${cid}/${prev[0]}/${prev[1]}">← Previous</a>` : '<span></span>'}
       ${/^\d+$/.test(key) ? `<button class="btn ${done(cid, mid, key) ? '' : 'p'}" id="cv-done">${done(cid, mid, key) ? '✓ Completed' : 'Mark complete'}</button>` : ''}
       ${nxt ? `<a class="btn" href="#course/${cid}/${nxt[0]}/${nxt[1]}">Next →</a>` : '<span></span>'}</div>`;
-    let body = '', title = '';
-    if (key === 'quiz') { title = 'Module quiz'; body = quizHtml(D.quiz) }
-    else if (key === 'recap') { title = 'Module recap'; body = D.recap }
-    else { const L = D.lessons[+key - 1]; if (!L) return landing(cid); title = L.t;
+    let body = '', title_ = '';
+    if (key === 'quiz') { title_ = 'Module quiz'; body = quizHtml(D.quiz) }
+    else if (key === 'recap') { title_ = 'Module recap'; body = D.recap }
+    else { const L = D.lessons[+key - 1]; if (!L) return landing(cid); title_ = L.t;
       body = L.html + (L.iq && L.iq.length ? `<h2>Interview questions</h2><p class="cv-hint">Answer out loud first, then open to check.</p>${L.iq.map(([q, a]) => `<details class="cv-iq"><summary>${q}</summary><div>${a}</div></details>`).join('')}` : '') }
     $('.cv-main').innerHTML = crumbs([[C.title, '#course/' + cid], [`Module ${mi + 1}: ${m.title}`]]) +
-      `<h1 class="cv-h1">${esc(title)}</h1>${/^\d+$/.test(key) ? `<p class="cv-meta">Lesson ${+key} of ${m.lessons.length} · ${m.lessons[+key - 1].mins} min</p>` : ''}<div class="cv-body">${body}</div>${nav}`;
+      `<h1 class="cv-h1">${esc(title_)}</h1>${/^\d+$/.test(key) ? `<p class="cv-meta">Lesson ${+key} of ${m.lessons.length} · ${m.lessons[+key - 1].mins} min</p>` : ''}<div class="cv-body">${body}</div>${nav}`;
     const b = $('#cv-done'); if (b) b.onclick = () => { const k = cid + '/' + mid + '/' + key; P[k] = P[k] ? 0 : 1; if (!P[k]) delete P[k]; save(); page(cid, mid, key) };
+    title(title_ + ' · ' + C.title); P._last = { cid, h: location.hash, t: title_, sub: `${C.title} · Module ${mi + 1}: ${m.title}` }; save();
     enhance();
     if (key === 'quiz') wireQuiz(cid, mid, D.quiz);
     window.scrollTo(0, 0);
@@ -125,11 +145,10 @@ window.PVC_M = window.PVC_M || {}; window.PVC_D = window.PVC_D || {};
     const h = decodeURIComponent(location.hash.slice(1));
     const p = h.split('/');
     try {
-      if (h === 'courses') { show(true); await catalog() }
-      else if (p[0] === 'course' && p[1] && !p[2]) { show(true); await landing(p[1]) }
-      else if (p[0] === 'course' && p[3]) { show(true); await page(p[1], p[2], p[3]) }
-      else show(false);
-    } catch (e) { view().innerHTML = `<div class="cv-wrap cv-single"><p>Something went wrong: ${esc(e.message)}. <a href="#courses">Back to courses</a></p></div>` }
+      if (p[0] === 'course' && p[1] && !p[2]) { show(); await landing(p[1]) }
+      else if (p[0] === 'course' && p[3]) { show(); await page(p[1], p[2], p[3]) }
+      else { show(); await home() }
+    } catch (e) { view().innerHTML = `<div class="cv-wrap cv-single"><p>Something went wrong: ${esc(e.message)}. <a href="#">Back to courses</a></p></div>` }
   }
   window.PVC = { reset(cid) { if (!confirm('Reset all progress for this course?')) return; Object.keys(P).forEach(k => { if (k.startsWith(cid + '/')) delete P[k] }); save(); route() } };
   window.addEventListener('hashchange', route);
