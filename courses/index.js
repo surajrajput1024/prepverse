@@ -1,0 +1,1 @@
+window.PVC_CATALOG=[{"id":"senior","title":"Senior Software Engineer Course","tag":"Course","color":"#5eead4","desc":"Organised by stack, from zero to senior: Go, Java, AWS and IAM, Kubernetes in production, Crossplane, Terraform and provider development, Helm, CI/CD, observability and SLOs, Linux networking, MongoDB, platform system design, practical coding and DSA in Java."}];
